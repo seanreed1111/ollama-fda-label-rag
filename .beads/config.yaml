@@ -73,3 +73,5 @@
 
 sync:
     remote: "git+https://github.com/seanreed1111/ollama-fda-label-rag"
+export:
+    auto: true

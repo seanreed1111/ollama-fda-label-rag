@@ -1,0 +1,9 @@
+# gitleaks 8.30.1: the default rules, plus one allowlist.
+# Fake test and local-only values contain FAKEFAKEFAKE, so nobody mistakes them for a
+# real secret. Any match containing that marker is skipped, and nothing else is.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake test and local-only values are marked FAKEFAKEFAKE"
+regexes = ['''FAKEFAKEFAKE''']

@@ -1,6 +1,33 @@
 # Project Instructions for AI Agents
 
-This file provides instructions and context for AI coding agents working on this project.
+## The reference/ folder is off limits
+
+Don't open, search, read or quote anything under `reference/` unless Sean asks for it by name.
+It holds the finished version of the tutorial he is building at the repo root, and copying from
+it would hand him the answer. If you're helping with a bug at the root, solve it from the root's
+own code, the build plan and the docs of the tools involved.
+
+## What this repo is
+
+A tutorial repo for a keyless RAG stack run with Docker Compose: Postgres with pgvector, Ollama,
+two one-shot jobs (model pull, index build) and an async FastAPI app answering questions about
+five FDA drug labels with a citation on every sentence. Sean builds it at the root, phase by
+phase, from the build plan "Keyless RAG Stack with Docker Compose on WSL: Build Plan".
+Beads issues track the phases (`bd ready` shows the next one).
+
+## Conventions
+
+- Async FastAPI; httpx2 for every HTTP call.
+- Settings through pydantic-settings with the `KEYLESS_RAG_` prefix. A two-choice setting is a
+  boolean whose name reads true when the flag is true (`KEYLESS_RAG_REBUILDS_INDEX`), with false
+  as the safe default and no negative names.
+- Any fake password, secret or key in code or tests contains `FAKEFAKEFAKE`; gitleaks
+  (`.gitleaks.toml`) skips those and nothing else.
+- Workflows: actions pinned to full commit SHAs, `permissions: contents: read`,
+  `persist-credentials: false`, never `pull_request_target`, matrix values reach `run:` only
+  through `env:`.
+- License: MIT.
+
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:cdcea925 -->
 ## Beads Issue Tracker
@@ -56,22 +83,3 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 - Do not commit or push without clear authority from the active profile or the current user request.
 - If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
-
-
-## Build & Test
-
-_Add your build and test commands here_
-
-```bash
-# Example:
-# npm install
-# npm test
-```
-
-## Architecture Overview
-
-_Add a brief overview of your project architecture_
-
-## Conventions & Patterns
-
-_Add your project-specific conventions here_

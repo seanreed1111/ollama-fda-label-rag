@@ -70,3 +70,17 @@ if command -v bd >/dev/null 2>&1; then
   if [ "$_bd_exit" -ne 0 ]; then exit "$_bd_exit"; fi
 fi
 # --- END BEADS INTEGRATION v1.4.0 ---
+
+# --- gitleaks: block commits that contain secrets ---
+# Uses a local gitleaks if installed, otherwise the pinned Docker image. Fake values in
+# tests contain FAKEFAKEFAKE and are allowlisted in .gitleaks.toml.
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml || exit 1
+elif command -v docker >/dev/null 2>&1; then
+  docker run --rm -v "$(pwd):/repo" -w /repo \
+    zricethezav/gitleaks:v8.30.1 \
+    git --pre-commit --staged --redact --no-banner --config .gitleaks.toml /repo || exit 1
+else
+  echo >&2 "gitleaks: not installed and no docker found. Install gitleaks 8.30.1 to commit."
+  exit 1
+fi

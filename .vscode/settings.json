@@ -1,0 +1,4 @@
+{
+  "search.exclude": { "reference/**": true },
+  "files.exclude": { "reference/**": true }
+}

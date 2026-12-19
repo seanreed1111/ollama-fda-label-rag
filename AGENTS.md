@@ -1,5 +1,9 @@
 # Agent Instructions
 
+## The reference/ folder is off limits
+
+Don't open, search, read or quote anything under `reference/` unless Sean asks for it by name. It is the finished version of the tutorial he builds at the repo root.
+
 This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
 
 > **Architecture in one line:** Issues live in a local Dolt database
