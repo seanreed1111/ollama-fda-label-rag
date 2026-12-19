@@ -62,7 +62,7 @@ check_4() {
 }
 
 check_5() {
-  "$repo_root/scripts/smoke.sh" "$base_url" || fail 5 "running example failed"
+  "$repo_root/scripts/smoke.sh" "$base_url" --require-answer || fail 5 "running example failed"
   local body
   body=$(curl -fsS "$base_url/ask" -H 'content-type: application/json' \
     -d '{"question": "What is the usual dose of Lipitor?"}')

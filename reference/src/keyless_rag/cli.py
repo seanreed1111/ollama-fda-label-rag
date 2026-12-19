@@ -49,9 +49,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="keyless-rag")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("index", help="download, chunk, embed and store the labels")
+    commands.add_parser("gate", help="deterministic checks of a built stack (CI)")
     smoke = commands.add_parser("smoke", help="ask a running API the smoke questions")
     smoke.add_argument("base_url", help="for example http://127.0.0.1:8000")
     smoke.add_argument("file", type=Path, help="for example evals/smoke.yaml")
+    smoke.add_argument("--report", type=Path, help="write a Markdown table here too")
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -61,8 +63,12 @@ def main(argv: list[str] | None = None) -> int:
     )  # one line per request is noise
     if args.command == "index":
         return asyncio.run(run_index(Settings()))
+    if args.command == "gate":
+        from keyless_rag.gate import main as gate_main
+
+        return gate_main()
     if args.command == "smoke":
         from keyless_rag.smoke import run_smoke
 
-        return run_smoke(args.base_url, args.file)
+        return run_smoke(args.base_url, args.file, report=args.report)
     return 2

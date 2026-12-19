@@ -108,9 +108,14 @@ jobs:
           advanced-security: false
           annotations: true
 
-  # Starts the whole stack on a clean runner, waits for every healthcheck, asks the
-  # running example and then the ten smoke questions. The reference entry runs from day
-  # one; the root entry skips itself until Sean's own compose.yaml exists.
+  # Starts the whole stack on a clean runner, then checks it in two parts.
+  # Hard gate (fails the job; a failure is a bug): every service healthy, models pulled,
+  # index built and verified, known questions retrieve the expected passage, the citation
+  # pipeline answers with a stand-in model, and /ask returns a well-formed reply.
+  # Soft check (never fails the job; a failure is model quality, not a bug): whether the
+  # real small answer model answers the running example and the ten smoke questions.
+  # Results go to the job summary and a model-quality artifact. The reference entry runs
+  # from day one; the root entry skips itself until Sean's own compose.yaml exists.
   compose-smoke:
     runs-on: ubuntu-24.04
     # The first index build embeds about 500 chunks on the runner's CPU: 9 to 25 minutes
@@ -131,7 +136,7 @@ jobs:
         id: present
         run: |
           if [ -f "$STACK_DIR/compose.yaml" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
-      - name: Start the stack and wait for every healthcheck
+      - name: "Hard gate: start the stack and wait for every healthcheck"
         if: steps.present.outputs.run == 'true'
         working-directory: ${{ env.STACK_DIR }}
         run: docker compose -f compose.yaml -f compose.ci.yaml up -d --wait --wait-timeout 3600
@@ -139,19 +144,58 @@ jobs:
         if: always() && steps.present.outputs.run == 'true'
         working-directory: ${{ env.STACK_DIR }}
         run: docker compose logs --no-color models indexer
-      - name: Ask the running example
+      - name: "Hard gate: index, retrieval and citation pipeline"
+        if: steps.present.outputs.run == 'true' && matrix.stack == 'reference'
+        working-directory: ${{ env.STACK_DIR }}
+        run: docker compose exec -T api keyless-rag gate
+      - name: "Hard gate: /ask returns a well-formed reply"
         if: steps.present.outputs.run == 'true'
         run: ./scripts/smoke.sh http://127.0.0.1:8000
+      - name: "Soft check (model quality): the running example is answered"
+        id: soft_example
+        if: steps.present.outputs.run == 'true'
+        continue-on-error: true
+        run: ./scripts/smoke.sh http://127.0.0.1:8000 --require-answer
       - name: Install uv
         if: steps.present.outputs.run == 'true' && hashFiles(format('{0}/evals/smoke.yaml', env.STACK_DIR)) != ''
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.14.0"
           enable-cache: false
-      - name: Ask the ten smoke questions
+      - name: "Soft check (model quality): the ten smoke questions"
+        id: soft_set
         if: steps.present.outputs.run == 'true' && hashFiles(format('{0}/evals/smoke.yaml', env.STACK_DIR)) != ''
+        continue-on-error: true
         working-directory: ${{ env.STACK_DIR }}
-        run: uv run --locked keyless-rag smoke http://127.0.0.1:8000 evals/smoke.yaml
+        run: uv run --locked keyless-rag smoke http://127.0.0.1:8000 evals/smoke.yaml --report "$RUNNER_TEMP/model-quality.md"
+      - name: Write the job summary
+        if: always() && steps.present.outputs.run == 'true'
+        env:
+          JOB_STATUS: ${{ job.status }}
+          EXAMPLE_OUTCOME: ${{ steps.soft_example.outcome }}
+          SET_OUTCOME: ${{ steps.soft_set.outcome }}
+        run: |
+          {
+            echo "## Compose smoke: $STACK_DIR"
+            echo
+            echo "**Hard gate (bugs):** $JOB_STATUS"
+            echo
+            echo "**Soft check (model quality with $ANSWER_MODEL, never fails the job):**"
+            echo "- running example answered: ${EXAMPLE_OUTCOME:-skipped}"
+            echo "- ten smoke questions: ${SET_OUTCOME:-skipped}"
+            echo
+            echo "A soft failure means the small CI model answered poorly, not that the code is broken."
+            if [ -f "$RUNNER_TEMP/model-quality.md" ]; then echo; cat "$RUNNER_TEMP/model-quality.md"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the model quality report
+        if: always() && steps.soft_set.outcome != 'skipped' && steps.soft_set.outcome != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: model-quality-${{ matrix.stack }}
+          path: |
+            ${{ runner.temp }}/model-quality.md
+            ${{ runner.temp }}/model-quality.json
+          if-no-files-found: ignore
       - name: Show logs
         if: failure() && steps.present.outputs.run == 'true'
         working-directory: ${{ env.STACK_DIR }}
