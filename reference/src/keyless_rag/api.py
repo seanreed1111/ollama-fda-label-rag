@@ -27,6 +27,7 @@ from keyless_rag.wiring import open_store
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
 )
+logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 
 class Question(BaseModel):

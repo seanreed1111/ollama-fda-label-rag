@@ -25,7 +25,11 @@ class Settings(BaseSettings):
 
     embed_model: str = "qwen3-embedding:0.6b"
     embed_dimensions: int = 1024
-    embed_batch_size: int = 16
+    # Chunks per embedding request. CPU embedding runs about 1 to 5 seconds a chunk, so
+    # small batches keep each request well inside embed_timeout_seconds.
+    embed_batch_size: int = 8
+    embed_timeout_seconds: float = 600.0
+    embed_retries: int = 3
     max_chunk_tokens: int = 800
 
     # Which VectorStore adapter to use. "memory" keeps everything in this process and

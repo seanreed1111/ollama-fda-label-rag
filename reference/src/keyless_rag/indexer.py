@@ -8,11 +8,14 @@ before anything is embedded, so a wrong labels.toml fails fast.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
+
+import httpx2
 
 from keyless_rag.labels import LabelSpec
 from keyless_rag.parse.chunk import chunk_label
@@ -75,13 +78,30 @@ def _check(spec: LabelSpec, label: ParsedLabel) -> list[str]:
     return problems
 
 
-async def _embed_all(
+async def _embed_batch(
     embedder: Embedder, settings: Settings, texts: list[str]
+) -> list[list[float]]:
+    """One embedding request, retried when the model server times out or drops."""
+    for attempt in range(1, settings.embed_retries + 1):
+        try:
+            return await embedder.embed(settings.embed_model, texts)
+        except (httpx2.TimeoutException, httpx2.TransportError) as exc:
+            if attempt == settings.embed_retries:
+                raise IndexBuildError(
+                    f"embedding failed {attempt} times: {type(exc).__name__}"
+                ) from exc
+            log.warning("embedding request failed (%s), retrying", type(exc).__name__)
+            await asyncio.sleep(2 * attempt)
+    raise AssertionError("unreachable")
+
+
+async def _embed_all(
+    embedder: Embedder, settings: Settings, brand: str, texts: list[str]
 ) -> list[list[float]]:
     vectors: list[list[float]] = []
     size = settings.embed_batch_size
     for start in range(0, len(texts), size):
-        batch = await embedder.embed(settings.embed_model, texts[start : start + size])
+        batch = await _embed_batch(embedder, settings, texts[start : start + size])
         for vector in batch:
             if len(vector) != settings.embed_dimensions:
                 raise IndexBuildError(
@@ -89,6 +109,7 @@ async def _embed_all(
                     f"expected {settings.embed_dimensions}"
                 )
         vectors.extend(batch)
+        log.info("%s: embedded %d of %d chunks", brand, len(vectors), len(texts))
     return vectors
 
 
@@ -134,7 +155,9 @@ async def build_index(
             max_tokens=settings.max_chunk_tokens,
         )
         started = time.perf_counter()
-        vectors = await _embed_all(embedder, settings, [c.text for c in chunks])
+        vectors = await _embed_all(
+            embedder, settings, spec.brand, [c.text for c in chunks]
+        )
         seconds = time.perf_counter() - started
         await store.replace_label(
             LabelRecord(spec.set_id, spec.slug, spec.version, settings.embed_model),

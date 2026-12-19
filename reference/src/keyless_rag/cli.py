@@ -21,7 +21,7 @@ log = logging.getLogger("keyless_rag.cli")
 async def run_index(settings: Settings) -> int:
     labels = load_labels(settings.labels_file)
     ollama = OllamaClient(
-        settings.ollama_url, timeout_seconds=settings.http_timeout_seconds
+        settings.ollama_url, timeout_seconds=settings.embed_timeout_seconds
     )
     try:
         async with (
@@ -56,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    logging.getLogger("httpx2").setLevel(
+        logging.WARNING
+    )  # one line per request is noise
     if args.command == "index":
         return asyncio.run(run_index(Settings()))
     if args.command == "smoke":

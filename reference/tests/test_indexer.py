@@ -1,5 +1,6 @@
 import logging
 
+import httpx2
 import pytest
 
 from keyless_rag.indexer import IndexBuildError, build_index
@@ -104,3 +105,35 @@ async def test_wrong_vector_size_fails(examplol_xml: bytes, settings: Settings) 
             embedder=FakeEmbedder(dimensions=4),
             settings=settings,
         )
+
+
+class FlakyEmbedder(FakeEmbedder):
+    """Times out on the first request, then works."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.failures = 1
+
+    async def embed(self, model: str, texts):  # type: ignore[override]
+        if self.failures:
+            self.failures -= 1
+            raise httpx2.ReadTimeout("slow CPU")
+        return await super().embed(model, texts)
+
+
+async def test_a_timed_out_embedding_request_is_retried(
+    examplol_xml: bytes, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("keyless_rag.indexer.asyncio.sleep", _no_sleep)
+    report = await build_index(
+        labels=[EXAMPLOL],
+        store=MemoryStore(),
+        source=FakeSource(examplol_xml),
+        embedder=FlakyEmbedder(),
+        settings=settings,
+    )
+    assert report.indexed == ["examplol"]
+
+
+async def _no_sleep(_: float) -> None:
+    return None
