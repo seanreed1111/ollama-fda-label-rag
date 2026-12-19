@@ -74,3 +74,41 @@ def test_long_sections_split_on_blocks_but_a_table_never_splits() -> None:
     assert len(parts) == 3
     assert table in parts
     assert estimate_tokens(table) > 200
+
+
+ONE_SECTION = """<?xml version="1.0" encoding="UTF-8"?>
+<document xmlns="urn:hl7-org:v3">
+  <id root="11111111-2222-4333-8444-555555555555"/>
+  <title>Test</title>
+  <effectiveTime value="20260101"/>
+  <setId root="0f0e0d0c-0b0a-4909-8807-060504030201"/>
+  <versionNumber value="1"/>
+  <component><structuredBody><component>
+    <section>
+      <id root="b0000000-0000-4000-8000-000000000001"/>
+      <code code="42231-1" codeSystem="2.16.840.1.113883.6.1"/>
+      <text>
+        <paragraph>Advise patients
+          of the following:</paragraph>
+        <list>
+          <item>\u2022
+            Not to stop without talking to their physician
+            <content>[see Warnings (5.1)]</content>.</item>
+        </list>
+      </text>
+    </section>
+  </component></structuredBody></component>
+</document>""".encode()
+
+
+def test_source_line_breaks_and_typed_bullets_are_cleaned() -> None:
+    (section,) = parse_spl(ONE_SECTION).sections
+    assert section.text == (
+        "Advise patients of the following:\n\n"
+        "- Not to stop without talking to their physician [see Warnings (5.1)]."
+    )
+
+
+def test_an_untitled_section_is_named_from_its_loinc_code() -> None:
+    (section,) = parse_spl(ONE_SECTION).sections
+    assert section.path == ("Medication Guide",)

@@ -27,7 +27,7 @@ class ModelReply(BaseModel):
     token picks before it has written anything, and refuses too often.
     """
 
-    sentences: list[CitedSentence]
+    sentences: list[CitedSentence] = Field(max_length=5)  # enforced by the schema
 
 
 class OllamaClient:

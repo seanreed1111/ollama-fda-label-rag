@@ -53,7 +53,7 @@ such as ["P1.2"]. Cite only IDs that appear in the passages.
 - Add nothing that the cited paragraphs don't say. No advice of your own.
 - If a passage is marked BOXED WARNING, your first sentence states that warning and \
 cites it.
-- Use at most 5 short sentences.
+- Answer only what the question asks, in at most 5 short sentences.
 - If the paragraphs don't answer the question, reply with an empty list of sentences."""
 
 
@@ -114,6 +114,18 @@ def number_passages(hits: Sequence[Hit]) -> tuple[str, dict[str, Paragraph]]:
     return "\n\n".join(blocks), paragraphs
 
 
+def _lookup(raw_id: str, paragraphs: dict[str, Paragraph]) -> list[str]:
+    """Paragraph IDs a cited ID stands for: "P1.2" itself, or "P1" for all of P1's.
+
+    Small models sometimes cite the passage instead of one of its paragraphs, and
+    sometimes keep the brackets ("[P1.2]"); both still point at text that was sent.
+    """
+    pid = raw_id.strip().strip("[]").strip().upper()
+    if pid in paragraphs:
+        return [pid]
+    return [p for p in paragraphs if p.startswith(f"{pid}.")] if "." not in pid else []
+
+
 class Answerer:
     def __init__(
         self,
@@ -165,20 +177,20 @@ class Answerer:
         for s in reply.sentences:
             citations: list[CheckedCitation] = []
             unknown: list[str] = []
-            for pid in dict.fromkeys(p.strip() for p in s.paragraph_ids):
-                found = paragraphs.get(pid)
-                if found is None:
-                    unknown.append(pid)
-                    continue
-                citations.append(
-                    CheckedCitation(
-                        slug=found.hit.slug,
-                        paragraph_id=pid,
-                        section=found.hit.header,
-                        quote=found.text,
-                        is_boxed=found.hit.is_boxed,
+            for raw_id in dict.fromkeys(s.paragraph_ids):
+                found = _lookup(raw_id, paragraphs)
+                if not found:
+                    unknown.append(raw_id)
+                for pid in found:
+                    citations.append(
+                        CheckedCitation(
+                            slug=paragraphs[pid].hit.slug,
+                            paragraph_id=pid,
+                            section=paragraphs[pid].hit.header,
+                            quote=paragraphs[pid].text,
+                            is_boxed=paragraphs[pid].hit.is_boxed,
+                        )
                     )
-                )
             sentences.append(CheckedSentence(s.text.strip(), citations, unknown))
         return sentences
 

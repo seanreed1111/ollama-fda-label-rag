@@ -27,8 +27,20 @@ RECENT_MAJOR_CHANGES = "43683-2"
 # Sections with no prose to search: product data tables and package label images.
 SKIPPED_CODES = frozenset({"48780-1", "51945-4"})
 
+# Names for sections that come with a LOINC code but no title of their own.
+UNTITLED_NAMES = {
+    "42231-1": "Medication Guide",
+    "42230-3": "Patient Package Insert",
+    "59845-8": "Instructions for Use",
+    "34076-0": "Patient Counseling Information",
+}
+
 _NUMBERED_TITLE = re.compile(r"^\s*(\d+(?:\.\d+)*)\s+(.+?)\s*$", re.DOTALL)
 _WS = re.compile(r"[ \t\r\f\v]+")
+_BLOCK_TAGS = frozenset({"paragraph", "list", "table"})
+_SOURCE_WS = re.compile(r"\s+")  # newlines in the XML source are layout, not text
+# bullet glyphs a label types inside a list item (bullet, circles, squares, hyphens)
+_BULLET = re.compile(r"^[\s\u2022\u25e6\u25aa\u25cf\u25cb\u25a0\u25a1\u2023\u2043*-]+")
 
 
 class SplError(ValueError):
@@ -87,15 +99,15 @@ def _tag(elem: ET.Element) -> str:
 
 
 def _inline(elem: ET.Element) -> str:
-    """Text of an element and its inline children, on one line."""
-    parts: list[str] = [elem.text or ""]
+    """Text of an element and its inline children, on one line; <br/> breaks it."""
+    parts: list[str] = [_SOURCE_WS.sub(" ", elem.text or "")]
     for child in elem:
         tag = _tag(child)
         if tag == "br":
             parts.append("\n")
         elif tag not in {"renderMultiMedia", "footnoteRef"}:
             parts.append(_inline(child))
-        parts.append(child.tail or "")
+        parts.append(_SOURCE_WS.sub(" ", child.tail or ""))
     return "".join(parts)
 
 
@@ -122,7 +134,7 @@ def _table(elem: ET.Element) -> str:
 
 def _blocks(elem: ET.Element) -> Iterator[str]:
     """Block-level text: paragraphs, list items and whole tables, in order."""
-    loose = _clean(elem.text or "")
+    loose = _clean(_SOURCE_WS.sub(" ", elem.text or ""))
     if loose:
         yield loose
     for child in elem:
@@ -131,16 +143,21 @@ def _blocks(elem: ET.Element) -> Iterator[str]:
             yield _table(child)
         elif tag == "list":
             for item in child.findall("v3:item", NS):
-                nested = list(_blocks(item))
+                if any(_tag(c) in _BLOCK_TAGS for c in item):
+                    nested = list(_blocks(item))
+                else:  # plain text with inline markup: one block, not one per tag
+                    nested = [_clean(_inline(item))]
                 if nested:
-                    yield "- " + "\n  ".join(nested)
+                    # labels often type their own bullet glyph inside the item
+                    nested[0] = _BULLET.sub("", nested[0])
+                    yield "- " + "\n  ".join(n for n in nested if n)
         elif tag in {"paragraph", "caption"}:
             text = _clean(_inline(child))
             if text:
                 yield text
         elif tag != "renderMultiMedia":
             yield from _blocks(child)
-        tail = _clean(child.tail or "")
+        tail = _clean(_SOURCE_WS.sub(" ", child.tail or ""))
         if tail:
             yield tail
 
@@ -179,7 +196,7 @@ def _walk(
     raw_title = _clean(_inline(title_elem)) if title_elem is not None else ""
     raw_title = raw_title.replace("\n", " ")
     number, title = _split_title(raw_title)
-    label = raw_title or code
+    label = raw_title or UNTITLED_NAMES.get(code, code)
     path = (*parents, label)
 
     if code == BOXED_WARNING:

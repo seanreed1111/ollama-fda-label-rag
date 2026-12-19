@@ -170,3 +170,24 @@ async def test_a_reply_outside_the_schema_gets_one_retry() -> None:
     )
     answer = await (await make_answerer(model)).answer("Eliquis missed dose?")
     assert answer.status == "answered" and answer.attempts == 2
+
+
+async def test_a_passage_level_or_bracketed_citation_still_resolves() -> None:
+    model = ScriptedModel(
+        reply(("Take it as soon as possible on the same day.", ["P1"])),
+    )
+    answer = await (await make_answerer(model)).answer("Eliquis missed dose?")
+    assert answer.status == "answered" and answer.attempts == 1
+    assert answer.sentences[0].citations[0].paragraph_id == "P1.1"
+
+
+def test_lookup_forms() -> None:
+    from keyless_rag.answer import _lookup
+
+    hit = Hit("c", "eliquis", "2.3", False, "Eliquis > 2.3", "A.\n\nB.", 0.9)
+    _, paragraphs = number_passages([hit])
+    assert _lookup("P1.2", paragraphs) == ["P1.2"]
+    assert _lookup("[p1.1]", paragraphs) == ["P1.1"]
+    assert _lookup("P1", paragraphs) == ["P1.1", "P1.2"]
+    assert _lookup("P2", paragraphs) == []
+    assert _lookup("P1.9", paragraphs) == []
