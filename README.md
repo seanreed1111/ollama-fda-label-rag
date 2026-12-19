@@ -18,7 +18,7 @@ The repo is also a tutorial: it builds the stack one container at a time, and a 
 | Postgres + pgvector | `pgvector/pgvector:1.0.0-pg18-trixie` | Chunks, label versions and vectors in one database; exact cosine search is milliseconds at this size |
 | Ollama | `ollama/ollama:0.40.24` | One local model server for both embeddings and answers, no key needed |
 | Embedding model | `qwen3-embedding:0.6b` | 1024 dimensions and a 32K context, so an 800-token label chunk fits easily |
-| Answer model | `qwen3.5:4b` (CI uses `qwen3.5:0.8b`) | Small enough for a laptop CPU, and follows a JSON schema |
+| Answer model | `qwen3.5:4b` (CI uses `qwen3.5:2b`) | Small enough for a laptop CPU, and follows a JSON schema |
 | Python | 3.14, built with uv 0.14.0 | Fast, locked installs (`uv.lock`) in a two-stage image |
 | FastAPI | 0.168.3 | Async API with typed request and response models |
 | httpx2 | 2.18.1 | Async HTTP for Ollama and DailyMed |

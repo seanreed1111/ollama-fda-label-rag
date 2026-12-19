@@ -57,6 +57,12 @@ cites it.
 - If the paragraphs don't answer the question, reply with an empty list of sentences."""
 
 
+EMPTY_REPLY_NUDGE = (
+    "Read the paragraphs again. If any paragraph answers the question, answer with "
+    "cited sentences. If none does, reply with an empty list again."
+)
+
+
 class Citation(BaseModel):
     slug: str
     brand: str
@@ -269,6 +275,14 @@ class Answerer:
                 continue
             if self._settings.logs_prompts:
                 log.info("attempt %d reply: %s", attempt, raw)
+            if not reply.sentences and attempt == 1:
+                # Small models give up too readily. One more look; the checks still
+                # stand between whatever comes back and the reply.
+                messages += [
+                    {"role": "assistant", "content": raw},
+                    {"role": "user", "content": EMPTY_REPLY_NUDGE},
+                ]
+                continue
             if not reply.sentences:
                 timings["answer_seconds"] = round(
                     time.perf_counter() - answer_started, 3

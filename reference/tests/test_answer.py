@@ -157,8 +157,8 @@ async def test_nothing_above_the_floor_is_refused() -> None:
     assert answer.status == "refused" and model.calls == []
 
 
-async def test_no_sentences_means_not_in_the_labels() -> None:
-    model = ScriptedModel(reply())
+async def test_no_sentences_twice_means_not_in_the_labels() -> None:
+    model = ScriptedModel(reply(), reply())
     answer = await (await make_answerer(model)).answer("What does Eliquis cost?")
     assert answer.status == "refused"
 
@@ -191,3 +191,12 @@ def test_lookup_forms() -> None:
     assert _lookup("P1", paragraphs) == ["P1.1", "P1.2"]
     assert _lookup("P2", paragraphs) == []
     assert _lookup("P1.9", paragraphs) == []
+
+
+async def test_an_empty_first_reply_gets_one_more_look() -> None:
+    model = ScriptedModel(
+        reply(), reply(("Take it as soon as possible on the same day.", ["P1.1"]))
+    )
+    answer = await (await make_answerer(model)).answer("Eliquis missed dose?")
+    assert answer.status == "answered" and answer.attempts == 2
+    assert "Read the paragraphs again" in model.calls[1][-1]["content"]

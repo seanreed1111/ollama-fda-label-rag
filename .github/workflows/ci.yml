@@ -122,7 +122,7 @@ jobs:
         stack: [reference, root]
     env:
       STACK_DIR: ${{ matrix.stack == 'root' && '.' || 'reference' }}
-      ANSWER_MODEL: qwen3.5:0.8b # smaller answer model for shared runners
+      ANSWER_MODEL: qwen3.5:2b # smaller answer model for shared runners
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
