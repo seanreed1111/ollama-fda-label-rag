@@ -73,7 +73,7 @@ Measured on GitHub's 4-vCPU Linux runners, CPU only (not yet measured on WSL or 
 |---|---|
 | First `docker compose up --wait` | 12 to 27 minutes, almost all of it embedding |
 | Embedding the five labels (518 chunks) | 9 to 25 minutes, depending on the runner |
-| One answer with `qwen3.5:2b` | 9 to 64 seconds |
+| One answer with `qwen3.5:2b` | 23 to 168 seconds, longer when a failed check means a retry |
 
 `docker compose down` stops it and keeps the models and index; `docker compose down -v` deletes them too.
 
