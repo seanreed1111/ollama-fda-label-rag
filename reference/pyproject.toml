@@ -8,6 +8,9 @@ authors = [{ name = "Sean Reed" }]
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168.3",
+    "httpx2>=2.18.1",
+    "pgvector>=0.5.1",
+    "psycopg-pool>=3.3.4",
     "psycopg[binary]>=3.3.10",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
@@ -19,7 +22,6 @@ keyless-rag = "keyless_rag.cli:main"
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.8",
@@ -41,6 +43,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+python_files = ["test_*.py", "store_contract.py"]
 
 [tool.ty.environment]
 python-version = "3.14"
