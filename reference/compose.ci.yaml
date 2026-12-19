@@ -1,0 +1,10 @@
+# compose.ci.yaml: only what CI changes inside containers. The smaller answer model is
+# chosen in the shell instead (ANSWER_MODEL is a Compose variable, read when Compose
+# loads compose.yaml; setting it under a service's environment: would change nothing).
+services:
+  api:
+    environment:
+      KEYLESS_RAG_REQUEST_DEADLINE_SECONDS: "300"   # shared runners are slow
+      # Log prompts and replies, so a failing smoke question can be read in the CI log.
+      # The smoke questions are fixed test text, not anyone's health details.
+      KEYLESS_RAG_LOGS_PROMPTS: "true"

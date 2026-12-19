@@ -1,0 +1,46 @@
+# The five pinned FDA labels: DailyMed set ID and SPL version. The indexer downloads
+# exactly these versions, so the index is the same on every machine.
+#
+# has_boxed_warning says whether the label should have a boxed warning section
+# (LOINC 34066-1). The indexer compares it with the parsed label and stops before
+# embedding anything if they disagree.
+
+[[label]]
+slug = "eliquis"
+brand = "Eliquis"
+generic = "apixaban"
+set_id = "e9481622-7cc6-418a-acb6-c5450daae9b0"
+version = 39
+has_boxed_warning = true
+
+[[label]]
+slug = "xarelto"
+brand = "Xarelto"
+generic = "rivaroxaban"
+set_id = "10db92f9-2300-4a80-836b-673e1ae91610"
+version = 65
+has_boxed_warning = true
+
+[[label]]
+slug = "ozempic"
+brand = "Ozempic"
+generic = "semaglutide"
+set_id = "adec4fd2-6858-4c99-91d4-531f5f2a2d79"
+version = 20
+has_boxed_warning = true
+
+[[label]]
+slug = "jardiance"
+brand = "Jardiance"
+generic = "empagliflozin"
+set_id = "faf3dd6a-9cd0-39c2-0d2e-232cb3f67565"
+version = 32
+has_boxed_warning = false
+
+[[label]]
+slug = "biktarvy"
+brand = "Biktarvy"
+generic = "bictegravir/emtricitabine/tenofovir alafenamide"
+set_id = "664cb8f0-1f65-441b-b0d9-ba3d798be309"
+version = 27
+has_boxed_warning = true

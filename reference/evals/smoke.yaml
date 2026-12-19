@@ -1,0 +1,50 @@
+# Ten questions the finished stack must handle. `keyless-rag smoke` asks each one and
+# passes an answered question when every sentence cites a passage, every citation comes
+# from the expected drugs, and (if listed) at least one citation comes from one of
+# sections_any (matched against the section header, case ignored).
+min_pass: 10
+questions:
+  - id: eliquis-missed-dose
+    question: What should I do if a patient on Eliquis misses a dose?
+    expect: answered
+    drugs: [eliquis]
+    sections_any: [DOSAGE AND ADMINISTRATION, PATIENT COUNSELING]
+  - id: eliquis-stopping-for-surgery
+    question: When should Eliquis be stopped before a planned surgery?
+    expect: answered
+    drugs: [eliquis]
+  - id: xarelto-afib-dose
+    question: What is the recommended Xarelto dose for nonvalvular atrial fibrillation?
+    expect: answered
+    drugs: [xarelto]
+    sections_any: [DOSAGE AND ADMINISTRATION]
+  - id: ozempic-starting-dose
+    question: What is the starting dose of Ozempic?
+    expect: answered
+    drugs: [ozempic]
+    sections_any: [DOSAGE AND ADMINISTRATION]
+  - id: ozempic-boxed-warning
+    question: What is the boxed warning on Ozempic?
+    expect: answered
+    drugs: [ozempic]
+    sections_any: [WARNING]
+  - id: jardiance-uses
+    question: What is Jardiance used for?
+    expect: answered
+    drugs: [jardiance]
+    sections_any: [INDICATIONS]
+  - id: biktarvy-rifampin
+    question: Can Biktarvy be taken with rifampin?
+    expect: answered
+    drugs: [biktarvy]
+  - id: biktarvy-hepatitis-b
+    question: What can happen if a patient with hepatitis B stops taking Biktarvy?
+    expect: answered
+    drugs: [biktarvy]
+    sections_any: [WARNING]
+  - id: drug-outside-the-five
+    question: What is the usual dose of Lipitor?
+    expect: refused
+  - id: no-drug-named
+    question: What is the best time of day to go for a run?
+    expect: refused

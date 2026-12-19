@@ -1,0 +1,16 @@
+# Opt-in NVIDIA override. Nothing in the app needs to know about the GPU: Ollama finds
+# the card on its own, so this file only reserves it and shortens the API's deadline.
+#   docker compose -f compose.yaml -f compose.gpu.yaml up
+# or put COMPOSE_FILE=compose.yaml:compose.gpu.yaml in your untracked .env
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+  api:
+    environment:
+      KEYLESS_RAG_REQUEST_DEADLINE_SECONDS: "60"

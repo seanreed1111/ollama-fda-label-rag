@@ -1,0 +1,120 @@
+# The keyless RAG stack, finished version. `docker compose up` is the only step.
+name: keyless-rag-reference
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_DB: rag
+      # local-only default; the db is never published to your machine
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-FAKEFAKEFAKE}
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/<major>/
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks: [data]             # internal network: no route to the internet
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.40.24
+    volumes:
+      - ollama-models:/root/.ollama
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      OLLAMA_KEEP_ALIVE: "30m"       # keep models loaded between questions
+    healthcheck:
+      # the image has no curl; `ollama list` only succeeds when the server answers
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks: [default]          # needs the internet to download models
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 6g               # a model too big fails loudly instead of swapping WSL
+
+  models:                            # one-shot: pulls both models, then exits 0
+    image: ollama/ollama:0.40.24
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    # EMBED_MODEL and ANSWER_MODEL are Compose variables: set them in your shell or .env
+    entrypoint: ["/bin/sh", "-c", "ollama pull ${EMBED_MODEL:-qwen3-embedding:0.6b} && ollama pull ${ANSWER_MODEL:-qwen3.5:4b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks: [default]
+    restart: "no"
+
+  indexer:                           # one-shot: builds the index, then exits 0
+    build: .
+    image: keyless-rag-reference:dev
+    pull_policy: build           # a local image: build it, never try to pull it
+    command: ["keyless-rag", "index"]
+    environment:
+      KEYLESS_RAG_DATABASE_URL: postgresql://rag:${POSTGRES_PASSWORD:-local-only-FAKEFAKEFAKE}@db:5432/rag
+      KEYLESS_RAG_OLLAMA_URL: http://ollama:11434
+      KEYLESS_RAG_EMBED_MODEL: ${EMBED_MODEL:-qwen3-embedding:0.6b}
+      KEYLESS_RAG_REBUILDS_INDEX: ${REBUILDS_INDEX:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+      models:
+        condition: service_completed_successfully
+    networks: [data, default]    # db on data; Ollama and DailyMed on default
+    restart: "no"
+
+  api:
+    build: .
+    image: keyless-rag-reference:dev
+    pull_policy: build           # a local image: build it, never try to pull it
+    ports:
+      - "127.0.0.1:8000:8000"   # your machine only, not your network
+    environment:
+      KEYLESS_RAG_DATABASE_URL: postgresql://rag:${POSTGRES_PASSWORD:-local-only-FAKEFAKEFAKE}@db:5432/rag
+      KEYLESS_RAG_OLLAMA_URL: http://ollama:11434
+      KEYLESS_RAG_EMBED_MODEL: ${EMBED_MODEL:-qwen3-embedding:0.6b}
+      KEYLESS_RAG_ANSWER_MODEL: ${ANSWER_MODEL:-qwen3.5:4b}
+      KEYLESS_RAG_REQUEST_DEADLINE_SECONDS: "180"
+    depends_on:
+      db:
+        condition: service_healthy
+        restart: true            # restart the API if the db restarts
+      indexer:
+        condition: service_completed_successfully
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    networks: [data, default]    # default lets the published port reach your machine
+    restart: unless-stopped
+    develop:                     # only active with `docker compose up --watch`
+      watch:
+        - action: sync+restart   # copy changed Python in, restart the API
+          path: ./src
+          target: /app/src
+        - action: rebuild        # dependencies changed: rebuild the image
+          path: uv.lock
+        - action: rebuild
+          path: pyproject.toml
+
+networks:
+  data:
+    internal: true
+  default: {}
+
+volumes:
+  pgdata:
+  ollama-models:

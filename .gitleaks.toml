@@ -1,0 +1,41 @@
+# Base gitleaks config for all of the user's repos (source of truth: the gitleaks
+# skill's config/gitleaks.toml). The setup script installs it as
+# ~/.config/gitleaks/gitleaks.toml on each side (Windows and WSL); the hooks use it
+# unless a repo has its own .gitleaks.toml, which must be a copy of this file plus
+# the repo's additions.
+
+title = "user base config: gitleaks defaults + Mistral + FAKEFAKEFAKE test keys"
+
+[extend]
+# Keep all of gitleaks' built-in rules (Anthropic, OpenAI, GitHub, AWS, ...).
+useDefault = true
+
+# Current Mistral API keys start with "mstrl". The prefix is distinctive, so match
+# it anywhere, with no surrounding keyword needed. The tail is kept loose (20+ of
+# letters, digits, _ or -) because the exact length isn't pinned down.
+[[rules]]
+id = "mistral-api-key"
+description = "Mistral AI API key (mstrl prefix)"
+regex = '''\b(mstrl[A-Za-z0-9_\-]{20,})(?:[\x60'"\s;,)]|\\[nr]|$)'''
+secretGroup = 1
+entropy = 3
+keywords = ["mstrl"]
+
+# Older Mistral API keys have no prefix: 32 letters/digits. Match them only next to
+# the word "mistral" (MISTRAL_API_KEY=..., Mistral(api_key="..."), "mistral": "...").
+[[rules]]
+id = "mistral-api-key-unprefixed"
+description = "Mistral AI API key (older 32-character form, next to the word mistral)"
+regex = '''(?i)mistral[\w.\-(]{0,30}?[\s'"]{0,3}(?:=|>|:{1,3}=|\|\||:|=>|\?=|,)[\x60'"\s=]{0,5}([a-z0-9]{32})(?:[\x60'"\s;,)]|\\[nr]|$)'''
+secretGroup = 1
+entropy = 3
+keywords = ["mistral"]
+
+# --- BEGIN FAKE-KEY ALLOWLIST ---
+# Any secret containing FAKEFAKEFAKE is a deliberate test key and is let through.
+# Every fake key written for a test must contain FAKEFAKEFAKE (see the skill).
+[[allowlists]]
+description = "Deliberate fake keys for tests"
+regexTarget = "secret"
+regexes = ['''FAKEFAKEFAKE''']
+# --- END FAKE-KEY ALLOWLIST ---
