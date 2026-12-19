@@ -113,7 +113,9 @@ jobs:
   # one; the root entry skips itself until Sean's own compose.yaml exists.
   compose-smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # The first index build embeds about 500 chunks on the runner's CPU: 9 to 25 minutes
+    # on the runs so far, depending on the runner.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -132,7 +134,7 @@ jobs:
       - name: Start the stack and wait for every healthcheck
         if: steps.present.outputs.run == 'true'
         working-directory: ${{ env.STACK_DIR }}
-        run: docker compose -f compose.yaml -f compose.ci.yaml up -d --wait --wait-timeout 1800
+        run: docker compose -f compose.yaml -f compose.ci.yaml up -d --wait --wait-timeout 3600
       - name: Show the model pull and index build
         if: always() && steps.present.outputs.run == 'true'
         working-directory: ${{ env.STACK_DIR }}
