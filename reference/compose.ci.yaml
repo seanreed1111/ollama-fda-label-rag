@@ -1,0 +1,7 @@
+# compose.ci.yaml: only what CI changes inside containers. The smaller answer model is
+# chosen in the shell instead (ANSWER_MODEL is a Compose variable, read when Compose
+# loads compose.yaml; setting it under a service's environment: would change nothing).
+services:
+  api:
+    environment:
+      KEYLESS_RAG_REQUEST_DEADLINE_SECONDS: "300"   # shared runners are slow

@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # ruff, ty and pytest for each stack that exists: the finished one in reference/ and
   # Sean's own build at the root. A stack without a pyproject.toml yet is skipped.
@@ -103,3 +107,54 @@ jobs:
           version: "1.33.1"
           advanced-security: false
           annotations: true
+
+  # Starts the whole stack on a clean runner, waits for every healthcheck, asks the
+  # running example and then the ten smoke questions. The reference entry runs from day
+  # one; the root entry skips itself until Sean's own compose.yaml exists.
+  compose-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [reference, root]
+    env:
+      STACK_DIR: ${{ matrix.stack == 'root' && '.' || 'reference' }}
+      ANSWER_MODEL: qwen3.5:0.8b # smaller answer model for shared runners
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Skip a stack that has no compose.yaml yet
+        id: present
+        run: |
+          if [ -f "$STACK_DIR/compose.yaml" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Start the stack and wait for every healthcheck
+        if: steps.present.outputs.run == 'true'
+        working-directory: ${{ env.STACK_DIR }}
+        run: docker compose -f compose.yaml -f compose.ci.yaml up -d --wait --wait-timeout 1800
+      - name: Show the model pull and index build
+        if: always() && steps.present.outputs.run == 'true'
+        working-directory: ${{ env.STACK_DIR }}
+        run: docker compose logs --no-color models indexer
+      - name: Ask the running example
+        if: steps.present.outputs.run == 'true'
+        run: ./scripts/smoke.sh http://127.0.0.1:8000
+      - name: Install uv
+        if: steps.present.outputs.run == 'true' && hashFiles(format('{0}/evals/smoke.yaml', env.STACK_DIR)) != ''
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - name: Ask the ten smoke questions
+        if: steps.present.outputs.run == 'true' && hashFiles(format('{0}/evals/smoke.yaml', env.STACK_DIR)) != ''
+        working-directory: ${{ env.STACK_DIR }}
+        run: uv run --locked keyless-rag smoke http://127.0.0.1:8000 evals/smoke.yaml
+      - name: Show logs
+        if: failure() && steps.present.outputs.run == 'true'
+        working-directory: ${{ env.STACK_DIR }}
+        run: docker compose logs --no-color
+      - name: Tear down
+        if: always() && steps.present.outputs.run == 'true'
+        working-directory: ${{ env.STACK_DIR }}
+        run: docker compose down -v
