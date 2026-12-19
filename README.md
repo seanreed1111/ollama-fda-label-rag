@@ -67,8 +67,6 @@ curl -s localhost:8000/ask -H 'content-type: application/json' \
 
 The first start downloads about 3.6 GB of models and builds the index; later starts take seconds and work offline. On Windows, keep the clone in your WSL home directory (not under `/mnt/c`) and give WSL about 10 GB of memory in `.wslconfig`.
 
-FIRST_RUN_TIMES
-
 `docker compose down` stops it and keeps the models and index; `docker compose down -v` deletes them too.
 
 **GPU (optional):** with an NVIDIA card, `docker compose -f compose.yaml -f compose.gpu.yaml up -d --wait` lets Ollama use it.
@@ -100,7 +98,7 @@ GitHub Actions runs four jobs on every pull request: ruff, ty and pytest (with t
 
 - It isn't medical advice. It only restates what five specific label versions say.
 - Five labels only. A question that names none of them is refused.
-- No reranker. The plan's optional phase 10 (a cross-encoder reranker) is left out because SMOKE_RESULT.
+- No reranker. The plan's optional phase 10 (a cross-encoder reranker) is left out.
 - Chroma and FAISS adapters are designed in the build plan but not built.
 
 ## License
