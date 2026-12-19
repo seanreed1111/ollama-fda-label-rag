@@ -1,8 +1,11 @@
 # For the vector store contract tests only: publishes the db on 127.0.0.1:55432 so pytest
-# on your machine (or in CI) can reach it. The tests use their own database inside it.
+# on your machine (or in CI) can reach it. A port can't be published from an internal
+# network, so the db joins the default network here too. The tests use their own
+# database inside it, so they never touch your index.
 #   docker compose -f compose.yaml -f compose.test.yaml up -d --wait db
 #   KEYLESS_RAG_TEST_DATABASE_URL=postgresql://rag:local-only-FAKEFAKEFAKE@127.0.0.1:55432/rag uv run pytest
 services:
   db:
+    networks: [data, default]
     ports:
       - "127.0.0.1:55432:5432"

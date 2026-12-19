@@ -18,6 +18,8 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+    networks: [data]             # internal network: no route to the internet
+    restart: unless-stopped
 
   ollama:
     image: ollama/ollama:0.40.24
@@ -33,6 +35,12 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+    networks: [default]          # needs the internet to download models
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 6g               # a model too big fails loudly instead of swapping WSL
 
   models:                            # one-shot: pulls both models, then exits 0
     image: ollama/ollama:0.40.24
@@ -43,6 +51,7 @@ services:
     depends_on:
       ollama:
         condition: service_healthy
+    networks: [default]
     restart: "no"
 
   indexer:                           # one-shot: builds the index, then exits 0
@@ -59,6 +68,7 @@ services:
         condition: service_healthy
       models:
         condition: service_completed_successfully
+    networks: [data, default]    # db on data; Ollama and DailyMed on default
     restart: "no"
 
   api:
@@ -86,6 +96,8 @@ services:
       timeout: 5s
       retries: 6
       start_period: 10s
+    networks: [data, default]    # default lets the published port reach your machine
+    restart: unless-stopped
     develop:                     # only active with `docker compose up --watch`
       watch:
         - action: sync+restart   # copy changed Python in, restart the API
@@ -95,6 +107,11 @@ services:
           path: uv.lock
         - action: rebuild
           path: pyproject.toml
+
+networks:
+  data:
+    internal: true
+  default: {}
 
 volumes:
   pgdata:
