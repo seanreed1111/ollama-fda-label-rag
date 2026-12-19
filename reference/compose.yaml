@@ -19,6 +19,32 @@ services:
       retries: 10
       start_period: 10s
 
+  ollama:
+    image: ollama/ollama:0.40.24
+    volumes:
+      - ollama-models:/root/.ollama
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      OLLAMA_KEEP_ALIVE: "30m"       # keep models loaded between questions
+    healthcheck:
+      # the image has no curl; `ollama list` only succeeds when the server answers
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  models:                            # one-shot: pulls both models, then exits 0
+    image: ollama/ollama:0.40.24
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    # EMBED_MODEL and ANSWER_MODEL are Compose variables: set them in your shell or .env
+    entrypoint: ["/bin/sh", "-c", "ollama pull ${EMBED_MODEL:-qwen3-embedding:0.6b} && ollama pull ${ANSWER_MODEL:-qwen3.5:4b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build: .
     image: keyless-rag-reference:dev
@@ -39,3 +65,4 @@ services:
 
 volumes:
   pgdata:
+  ollama-models:
