@@ -177,5 +177,5 @@ def feedback(problems: Sequence[Problem], sentences: Sequence[CheckedSentence]) 
         f"{lines}\n"
         "Answer again so that every sentence cites a paragraph that states it, with "
         "numbers and drug names written as the paragraph writes them. If the passages "
-        'can\'t support an answer, reply with status "not_in_labels".'
+        "can't support an answer, reply with an empty list of sentences."
     )

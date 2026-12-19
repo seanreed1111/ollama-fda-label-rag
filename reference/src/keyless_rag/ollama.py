@@ -9,7 +9,6 @@ the quoted text from what was sent.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Literal
 
 import httpx2
 from pydantic import BaseModel, Field
@@ -21,9 +20,13 @@ class CitedSentence(BaseModel):
 
 
 class ModelReply(BaseModel):
-    """The JSON shape Ollama constrains the answer model's output to."""
+    """The JSON shape Ollama constrains the answer model's output to.
 
-    status: Literal["answered", "not_in_labels"]
+    An empty list means the passages don't answer the question. There's no separate
+    status field: a small model that has to pick "answered" or "refused" as its first
+    token picks before it has written anything, and refuses too often.
+    """
+
     sentences: list[CitedSentence]
 
 

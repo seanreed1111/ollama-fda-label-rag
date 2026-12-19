@@ -77,11 +77,8 @@ async def make_answerer(
     )
 
 
-def reply(*sentences: tuple[str, list[str]], status: str = "answered") -> dict:
-    return {
-        "status": status,
-        "sentences": [{"text": t, "paragraph_ids": ids} for t, ids in sentences],
-    }
+def reply(*sentences: tuple[str, list[str]]) -> dict:
+    return {"sentences": [{"text": t, "paragraph_ids": ids} for t, ids in sentences]}
 
 
 def test_paragraphs_are_numbered_per_passage() -> None:
@@ -160,8 +157,8 @@ async def test_nothing_above_the_floor_is_refused() -> None:
     assert answer.status == "refused" and model.calls == []
 
 
-async def test_model_says_not_in_labels() -> None:
-    model = ScriptedModel(reply(status="not_in_labels"))
+async def test_no_sentences_means_not_in_the_labels() -> None:
+    model = ScriptedModel(reply())
     answer = await (await make_answerer(model)).answer("What does Eliquis cost?")
     assert answer.status == "refused"
 

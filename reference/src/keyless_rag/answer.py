@@ -54,8 +54,7 @@ such as ["P1.2"]. Cite only IDs that appear in the passages.
 - If a passage is marked BOXED WARNING, your first sentence states that warning and \
 cites it.
 - Use at most 5 short sentences.
-- If the paragraphs don't answer the question, reply with status "not_in_labels" and \
-no sentences."""
+- If the paragraphs don't answer the question, reply with an empty list of sentences."""
 
 
 class Citation(BaseModel):
@@ -256,7 +255,9 @@ class Answerer:
                     },
                 ]
                 continue
-            if reply.status == "not_in_labels":
+            if self._settings.logs_prompts:
+                log.info("attempt %d reply: %s", attempt, raw)
+            if not reply.sentences:
                 timings["answer_seconds"] = round(
                     time.perf_counter() - answer_started, 3
                 )
