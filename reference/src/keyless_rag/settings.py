@@ -36,3 +36,16 @@ class Settings(BaseSettings):
     rebuilds_index: bool = False
 
     http_timeout_seconds: float = 120.0
+
+    answer_model: str = "qwen3.5:4b"
+    # The whole /ask request, retries included. CPU answers take 30 to 120 seconds.
+    request_deadline_seconds: float = 180.0
+    passages: int = 4  # label passages the answer model reads per question
+    # Cosine similarity below which a passage doesn't count as an answer. If no passage
+    # clears it, the API refuses instead of asking the model.
+    similarity_floor: float = 0.3
+    num_ctx: int = 8192  # Ollama context window per request; too small cuts passages
+
+    # true: log question text and prompts. Off by default, since questions can hold
+    # health details.
+    logs_prompts: bool = False

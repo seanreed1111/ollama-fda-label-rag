@@ -1,6 +1,7 @@
 import httpx2
 from fastapi import FastAPI
 
+from keyless_rag.answer import Answer
 from keyless_rag.api import create_app
 from keyless_rag.settings import Settings
 from keyless_rag.store import LabelRecord, MemoryStore
@@ -49,3 +50,18 @@ async def test_ready_and_labels(settings: Settings) -> None:
         assert (await c.get("/labels")).json() == [
             {"slug": "eliquis", "set_id": "s", "version": 39}
         ]
+
+
+class CannedAnswerer:
+    async def answer(self, question: str) -> Answer:
+        return Answer(status="refused", refusal=f"canned: {question}")
+
+
+async def test_ask_returns_the_answer(settings: Settings) -> None:
+    app = app_with(MemoryStore(), settings)
+    app.state.answerer = CannedAnswerer()
+    async with client(app) as c:
+        response = await c.post("/ask", json={"question": "Eliquis?"})
+        too_short = await c.post("/ask", json={"question": "?"})
+    assert response.json()["refusal"] == "canned: Eliquis?"
+    assert too_short.status_code == 422
