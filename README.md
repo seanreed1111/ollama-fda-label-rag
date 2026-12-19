@@ -65,7 +65,15 @@ curl -s localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "What should I do if a patient on Eliquis misses a dose?"}'
 ```
 
-The first start downloads about 3.6 GB of models and builds the index; later starts take seconds and work offline. On Windows, keep the clone in your WSL home directory (not under `/mnt/c`) and give WSL about 10 GB of memory in `.wslconfig`.
+The first start downloads several GB of models and builds the index; later starts skip both and work offline. On Windows, keep the clone in your WSL home directory (not under `/mnt/c`) and give WSL about 10 GB of memory in `.wslconfig`.
+
+Measured on GitHub's 4-vCPU Linux runners, CPU only (not yet measured on WSL or with `qwen3.5:4b`):
+
+| Step | Time |
+|---|---|
+| First `docker compose up --wait` | 12 to 27 minutes, almost all of it embedding |
+| Embedding the five labels (518 chunks) | 9 to 25 minutes, depending on the runner |
+| One answer with `qwen3.5:2b` | 9 to 64 seconds |
 
 `docker compose down` stops it and keeps the models and index; `docker compose down -v` deletes them too.
 
@@ -80,7 +88,7 @@ scripts/check-phase.sh 4        # phase 4's check against your build at the root
 bd ready                        # the next phase to build
 ```
 
-`reference/` is the finished version, tagged after every phase (`reference-phase-01` to `reference-phase-09`). It's hidden from VS Code, ripgrep and AI coding agents so it doesn't give the answer away; `git diff reference-phase-04 reference-phase-05 -- reference/` shows a single phase if you want a hint.
+`reference/` is the finished version, tagged after every phase (`reference-phase-01` to `reference-phase-09`; fixes found once CI ran the real models came after phase 9, so the latest commit is the most complete version). It's hidden from VS Code, ripgrep and AI coding agents so it doesn't give the answer away; `git diff reference-phase-04 reference-phase-05 -- reference/` shows a single phase if you want a hint.
 
 ## Testing and CI
 
@@ -92,13 +100,19 @@ uv run pytest                   # no network, no models
 
 The vector store contract tests also run against a real Postgres when you start one with `docker compose -f compose.yaml -f compose.test.yaml up -d --wait db` and set `KEYLESS_RAG_TEST_DATABASE_URL` (see `compose.test.yaml`).
 
-GitHub Actions runs four jobs on every pull request: ruff, ty and pytest (with the Postgres contract tests); gitleaks over the full history; zizmor over the workflow; and a full-stack job that starts all five services on a clean runner, asks the running example (`scripts/smoke.sh`) and then the ten questions in `evals/smoke.yaml`. Each job runs for `reference/` and, once it exists, for your own build at the root.
+GitHub Actions runs four jobs on every pull request: ruff, ty and pytest (with the Postgres contract tests); gitleaks over the full history; zizmor over the workflow; and a full-stack job that starts all five services on a clean runner. Each runs for `reference/` and, once it exists, for your own build at the root.
+
+The full-stack job separates bugs from model quality:
+
+- **Hard gate, fails the job:** every service healthy, the index verified label by label, known questions retrieving the expected passage, the citation pipeline answering with a stand-in model (`keyless-rag gate`), and `/ask` returning a well-formed reply.
+- **Soft check, never fails the job:** whether the small CI model answers the running example and the ten questions in `evals/smoke.yaml`. Results go to the job summary and a `model-quality` artifact.
 
 ## What it doesn't do
 
 - It isn't medical advice. It only restates what five specific label versions say.
 - Five labels only. A question that names none of them is refused.
-- No reranker. The plan's optional phase 10 (a cross-encoder reranker) is left out.
+- No reranker. The plan's optional phase 10 (a cross-encoder reranker) is left out: for the questions CI checks, search already ranks the right passage first (the Eliquis and Xarelto missed-dose questions find their own Missed Dose sections at a similarity of 0.80).
+- Small models are uneven. With `qwen3.5:2b` in CI, 8 of the 10 smoke questions pass; the other two were refused or cited the wrong section.
 - Chroma and FAISS adapters are designed in the build plan but not built.
 
 ## License

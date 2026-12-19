@@ -72,3 +72,11 @@ def test_a_retrieved_boxed_warning_must_be_cited() -> None:
 def test_boxed_warning_of_an_uncited_drug_is_not_required() -> None:
     s = CheckedSentence("Take it twice.", [cite("Take it twice.")])
     assert kinds([s], [BoxedPassage("xarelto", "Xarelto", "P3.1")]) == []
+
+
+def test_a_section_number_in_the_header_does_not_support_a_dose() -> None:
+    # Header "Eliquis (apixaban) > 2 DOSAGE" has a 2; the paragraph has none.
+    s = CheckedSentence(
+        "Do not take 2 doses at once.", [cite("The dose should not be doubled.")]
+    )
+    assert kinds([s]) == [ProblemKind.NUMBER]

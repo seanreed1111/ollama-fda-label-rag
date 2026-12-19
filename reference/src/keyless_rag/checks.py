@@ -4,7 +4,8 @@ Copied and trimmed from seanreed1111/rag-drug-prescribing-info at commit f5f3ade
 src/drug_rag/answer/checks.py.
 
 Every sentence must cite a paragraph that was sent. Every number in a sentence must
-appear in the paragraphs it cites (text or section header), and every one of the five
+appear in the text of the paragraphs it cites (not their section headers, whose section
+numbers would vouch for any small dose), and every one of the five
 drugs it names must be named there or be the cited label's own drug. When a boxed
 warning was retrieved for a drug the answer cites, the answer must cite it. The
 answerer retries once with the problems spelled out, then refuses.
@@ -96,7 +97,7 @@ def _sentence_problems(
     if not sentence.citations:
         return [*problems, Problem(ProblemKind.NO_CITATION, sentence=i)]
     support = "\n".join(f"{c.section}\n{c.quote}" for c in sentence.citations)
-    have = set(numbers(support))
+    have = set(numbers("\n".join(c.quote for c in sentence.citations)))
     problems += [
         Problem(ProblemKind.NUMBER, n, sentence=i)
         for n in numbers(sentence.text)
