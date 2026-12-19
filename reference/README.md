@@ -4,7 +4,8 @@ This folder holds the complete, working stack that the tutorial at the repo root
 phase by phase. It mirrors the root layout, so every file you write at the root has a twin at
 the same path here.
 
-- Each phase is tagged: `reference-phase-01` through `reference-phase-09`. Fixes found once CI
+- Each phase is one commit, tagged `reference-phase-01` through `reference-phase-09` by
+  `scripts/tag-reference-phases.sh` (run it, then `git push origin --tags`). Fixes found once CI
   ran the real models (reply shape, citation lookup, embedding timeouts, label text cleanup)
   came after phase 9, so the newest commit here is the most complete version.
 - Stuck on one phase and want a hint? `git diff reference-phase-04 reference-phase-05 -- reference/`

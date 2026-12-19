@@ -88,7 +88,7 @@ scripts/check-phase.sh 4        # phase 4's check against your build at the root
 bd ready                        # the next phase to build
 ```
 
-`reference/` is the finished version, tagged after every phase (`reference-phase-01` to `reference-phase-09`; fixes found once CI ran the real models came after phase 9, so the latest commit is the most complete version). It's hidden from VS Code, ripgrep and AI coding agents so it doesn't give the answer away; `git diff reference-phase-04 reference-phase-05 -- reference/` shows a single phase if you want a hint.
+`reference/` is the finished version, built one commit per phase and tagged `reference-phase-01` to `reference-phase-09` by `scripts/tag-reference-phases.sh`. Fixes found once CI ran the real models came after phase 9, so the latest commit is the most complete version. It's hidden from VS Code, ripgrep and AI coding agents so it doesn't give the answer away; `git diff reference-phase-04 reference-phase-05 -- reference/` shows a single phase if you want a hint.
 
 ## Testing and CI
 
