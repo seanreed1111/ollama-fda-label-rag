@@ -1,0 +1,23 @@
+# The keyless RAG stack, finished version. `docker compose up` is the only step.
+name: keyless-rag-reference
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18-trixie
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_DB: rag
+      # local-only default; the db is never published to your machine
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-FAKEFAKEFAKE}
+    volumes:
+      # Postgres 18 images keep their data under /var/lib/postgresql/<major>/
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  pgdata:
